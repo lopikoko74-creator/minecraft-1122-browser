@@ -111,6 +111,9 @@ function generateChunk(cx,cz){
     if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!(dx===0&&dz===0&&dy<4))addBlock(x+dx,h+dy,z+dz,'leaves',false);
   }
  }
+ // Reapply persistent player edits whenever a chunk is generated again.
+ for(const k of edits.removed){const p=k.split(',').map(Number);if(Math.floor(p[0]/CHUNK_SIZE)===cx&&Math.floor(p[2]/CHUNK_SIZE)===cz)removeBlock(p[0],p[1],p[2],false)}
+ for(const entry of Object.entries(edits.added)){const p=entry[0].split(',').map(Number);if(Math.floor(p[0]/CHUNK_SIZE)===cx&&Math.floor(p[2]/CHUNK_SIZE)===cz)addBlock(p[0],p[1],p[2],entry[1],false)}
 }
 function applySavedEdits(){
  const data=loadWorld();if(!data)return;
@@ -126,7 +129,7 @@ function updateWorldStreaming(){
   const p=ck.split(',').map(Number),cx=p[0],cz=p[1];
   if(Math.abs(cx-pcx)>UNLOAD_RADIUS||Math.abs(cz-pcz)>UNLOAD_RADIUS){
    const minX=cx*CHUNK_SIZE,minZ=cz*CHUNK_SIZE;
-   for(let x=minX-2;x<minX+CHUNK_SIZE+2;x++)for(let z=minZ-2;z<minZ+CHUNK_SIZE+2;z++)for(let y=-3;y<32;y++){
+   for(let x=minX;x<minX+CHUNK_SIZE;x++)for(let z=minZ;z<minZ+CHUNK_SIZE;z++)for(let y=-3;y<32;y++){
     const k=x+','+y+','+z,m=meshes.get(k);if(m){scene.remove(m);meshes.delete(k);blocks.delete(k)}
    }
    loadedChunks.delete(ck);
