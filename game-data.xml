@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.2">
+  <world generation="procedural" size="31x31" minY="-2" maxY="12">
+    <biomes>
+      <biome id="plains" name="Равнина" surface="grass" subsurface="dirt"/>
+      <biome id="forest" name="Лес" surface="grass" trees="oak"/>
+    </biomes>
+    <blocks>
+      <block id="grass" name="Трава" solid="true"/>
+      <block id="dirt" name="Земля" solid="true"/>
+      <block id="stone" name="Камень" solid="true"/>
+      <block id="wood" name="Дубовые брёвна" solid="true"/>
+      <block id="leaves" name="Листва" solid="true"/>
+      <block id="sand" name="Песок" solid="true"/>
+      <block id="bedrock" name="Бедрок" unbreakable="true"/>
+    </blocks>
+  </world>
+  <controls>
+    <desktop move="WASD" look="mouse" jump="SPACE" break="leftMouse" place="rightMouse"/>
+    <mobile movement="virtualJoystick" look="rightSideSwipe" jump="button" break="button" place="button"/>
+  </controls>
+  <features>
+    <feature id="voxelWorld" enabled="true"/>
+    <feature id="terrainGeneration" enabled="true"/>
+    <feature id="blockBreaking" enabled="true"/>
+    <feature id="blockPlacement" enabled="true"/>
+    <feature id="dayNightCycle" enabled="true"/>
+    <feature id="persistentWorldSave" enabled="true" storage="localStorage"/>
+    <feature id="touchCameraLook" enabled="true"/>
+    <feature id="fullscreenMode" enabled="true"/>
+    <feature id="mobs" enabled="false"/>
+    <feature id="crafting" enabled="false"/>
+  </features>
+</game>
