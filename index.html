@@ -22,6 +22,8 @@
 .invitem:active{border-color:white;background:#56634c}.invitem .emoji{font-size:21px}
 #inventoryPanel .close{margin-top:10px;width:100%;padding:11px;background:#333;color:#fff;border:1px solid #ddd;border-radius:5px}
 #inventoryHelp{font-size:11px;color:#ddd;margin:7px 0}
+#crafting{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}
+.craftitem{background:#343a32;color:#fff;border:1px solid #b9a78b;padding:9px 5px;font-size:11px;text-align:left}
 #hint{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);background:#0008;padding:6px 10px;border-radius:5px;font-size:12px;white-space:nowrap}
 #mobile{position:absolute;bottom:85px;right:15px;display:none;gap:8px;flex-direction:column;align-items:flex-end;pointer-events:auto;touch-action:none;z-index:10}
 #mobile button,#menu button{touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;background:#333c;color:#fff;border:1px solid #ddd;border-radius:7px;padding:13px;font-size:16px;min-width:48px;min-height:48px}
@@ -49,7 +51,7 @@
  <div id="stick"><div id="nub"></div></div>
  <div id="mobile"><button id="jump">ПРЫЖОК ↑</button><div class="actionrow"><button id="break">⛏</button><button id="place">▧</button></div></div>
 </div>
-<div id="inventory"><div id="inventoryPanel"><h2>Инвентарь</h2><p id="inventoryHelp">Выбери блок или инструмент. Предмет попадёт в активный слот.</p><div id="inventoryGrid"></div><button class="close" id="closeInventory">Закрыть</button></div></div>
+<div id="inventory"><div id="inventoryPanel"><h2>Инвентарь</h2><p id="inventoryHelp">Выбери блок или инструмент. Предмет попадёт в активный слот.</p><div id="inventoryGrid"></div><h3>Создание предметов</h3><div id="crafting"></div><button class="close" id="closeInventory">Закрыть</button></div></div>
 <div id="menu"><div id="panel"><h1>Minecraft 1.12.2</h1><p>Браузерный voxel-прототип. Мир генерируется локально. Это самостоятельная демоверсия, а не оригинальный клиент Mojang.</p><button id="start">Начать игру</button><button id="reset">Новый мир</button><button id="fullscreen">На весь экран</button><p id="status">Телефон: джойстик слева, свайп справа — обзор, кнопки справа — прыжок и блоки. Изменения мира сохраняются в браузере.</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -102,7 +104,7 @@ const ITEM_DEFS=[
  ['wood','Брёвна','🪵',64],['planks','Доски','▤',64],['leaves','Листва','🍃',64],['sand','Песок','🟨',64],['sandstone','Песчаник','🟨',64],
  ['snow','Снег','❄',64],['ice','Лёд','🧊',64],['clay','Глина','🟤',64],
  ['wood_pickaxe','Деревянная кирка','⛏️',1],['stone_pickaxe','Каменная кирка','⛏️',1],['iron_pickaxe','Железная кирка','⛏️',1],
- ['wood_axe','Деревянный топор','🪓',1],['stone_axe','Каменный топор','🪓',1],['wood_shovel','Деревянная лопата','🥄',1],['stone_shovel','Каменная лопата','🥄',1]
+ ['wood_axe','Деревянный топор','🪓',1],['stone_axe','Каменный топор','🪓',1],['wood_shovel','Деревянная лопата','🥄',1],['stick','Палка','│',64],['stone_shovel','Каменная лопата','🥄',1]
 ];
 const itemById=Object.fromEntries(ITEM_DEFS.map(x=>[x[0],{name:x[1],icon:x[2],max:x[3]}]));
 const inventory=Object.fromEntries(ITEM_DEFS.map(x=>[x[0],0]));
@@ -254,8 +256,30 @@ function makeHotbar(){
   d.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();selected=id;makeHotbar()},{passive:false});bar.append(d);
  });
 }
+function craftItem(id,costs){
+ if(!costs.every(([item,count])=>(inventory[item]||0)>=count))return;
+ costs.forEach(([item,count])=>inventory[item]-=count);
+ inventory[id]=(inventory[id]||0)+1;
+ if(id==='planks')inventory[id]=Math.min(64,inventory[id]+3);
+ if(id==='stick')inventory[id]=Math.min(64,inventory[id]+3);
+ makeHotbar();saveWorld();openInventory();
+}
 function openInventory(){
  const grid=document.querySelector('#inventoryGrid');grid.innerHTML='';
+ const craft=document.querySelector('#crafting');craft.innerHTML='';
+ const recipes=[
+  ['Доски ×4','planks',[['wood',1]],'🪵 → ▤'],
+  ['Палки ×4','stick',[['planks',2]],'▤ → │'],
+  ['Каменная кирка','stone_pickaxe',[['cobblestone',3],['stick',2]],'⛏️'],
+  ['Каменный топор','stone_axe',[['cobblestone',3],['stick',2]],'🪓'],
+  ['Каменная лопата','stone_shovel',[['cobblestone',1],['stick',2]],'🥄']
+ ];
+ recipes.forEach(([label,id,costs,icon])=>{
+  const b=document.createElement('button');b.className='craftitem';
+  b.textContent=icon+' '+label+' · '+costs.map(([it,n])=>n+' '+itemLabel(it)).join(' + ');
+  b.disabled=!costs.every(([it,n])=>(inventory[it]||0)>=n);
+  b.addEventListener('click',()=>craftItem(id,costs));craft.append(b);
+ });
  ITEM_DEFS.forEach(([id,name,icon,max])=>{
   const count=inventory[id]||0;if(count<=0)return;
   const b=document.createElement('button');b.className='invitem';
