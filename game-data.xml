@@ -1,35 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.3">
-  <world generation="procedural" size="31x31" minY="-2" maxY="12">
+<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.4">
+  <world generation="procedural" topology="streamed-chunks" chunkSize="16" loadRadius="1" unloadRadius="2" verticalMin="-3">
     <biomes>
       <biome id="plains" name="Равнина" surface="grass" subsurface="dirt"/>
       <biome id="forest" name="Лес" surface="grass" trees="oak"/>
     </biomes>
     <blocks>
-      <block id="grass" name="Трава" solid="true"/>
-      <block id="dirt" name="Земля" solid="true"/>
-      <block id="stone" name="Камень" solid="true"/>
-      <block id="wood" name="Дубовые брёвна" solid="true"/>
-      <block id="leaves" name="Листва" solid="true"/>
-      <block id="sand" name="Песок" solid="true"/>
-      <block id="bedrock" name="Бедрок" unbreakable="true"/>
+      <block id="grass" name="Трава" solid="true" texture="procedural-16x16"/>
+      <block id="dirt" name="Земля" solid="true" texture="procedural-16x16"/>
+      <block id="stone" name="Камень" solid="true" texture="procedural-16x16"/>
+      <block id="wood" name="Дубовые брёвна" solid="true" texture="procedural-16x16"/>
+      <block id="leaves" name="Листва" solid="true" texture="procedural-16x16"/>
+      <block id="sand" name="Песок" solid="true" falling="true" texture="procedural-16x16"/>
+      <block id="bedrock" name="Бедрок" solid="true" unbreakable="true"/>
     </blocks>
+    <physics gravity="22" playerCollision="voxel-aabb" fallingBlocks="sand" voidRespawnY="-24"/>
   </world>
   <controls>
     <desktop move="WASD" look="mouse" jump="SPACE" break="leftMouse" place="rightMouse"/>
     <mobile movement="virtualJoystick" look="rightSideSwipe" jump="button" break="button" place="button"/>
   </controls>
   <features>
-    <feature id="voxelWorld" enabled="true"/>
-    <feature id="terrainGeneration" enabled="true"/>
-    <feature id="blockBreaking" enabled="true"/>
-    <feature id="blockPlacement" enabled="true"/>
-    <feature id="dayNightCycle" enabled="true"/>
+    <feature id="pixelTextures" enabled="true" resolution="16x16" generation="procedural-canvas"/>
+    <feature id="voxelCollision" enabled="true"/>
+    <feature id="gravity" enabled="true"/>
+    <feature id="fallingSand" enabled="true"/>
+    <feature id="streamedWorldChunks" enabled="true" chunkSize="16"/>
     <feature id="persistentWorldSave" enabled="true" storage="localStorage"/>
-    <feature id="touchCameraLook" enabled="true"/>
-    <feature id="pointerEventTouchControls" enabled="true"/>
-    <feature id="touchActionIsolation" enabled="true"/>
-    <feature id="fullscreenMode" enabled="true"/>
+    <feature id="dayNightCycle" enabled="true"/>
     <feature id="mobs" enabled="false"/>
     <feature id="crafting" enabled="false"/>
   </features>
