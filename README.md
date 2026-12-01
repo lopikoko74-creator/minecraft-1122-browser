@@ -7,7 +7,9 @@
 После успешной публикации GitHub Pages:
 https://lopikoko74-creator.github.io/minecraft-1122-browser/
 
-Первый запуск может занять минуту после включения Pages. Нужен интернет: Three.js загружается с jsDelivr CDN.
+## Публикация
+
+GitHub Pages настроен через **Deploy from a branch**: ветка `main`, папка `/(root)`. После каждого изменения файлов в `main` GitHub Pages должен обновлять сайт автоматически. Если сайт показывает 404, проверьте статус последнего Pages build/deployment и убедитесь, что в опубликованном артефакте есть `index.html`.
 
 ## Управление на Android
 
@@ -28,7 +30,7 @@ https://lopikoko74-creator.github.io/minecraft-1122-browser/
 
 - `index.html` — браузерная игра.
 - `game-data.xml` — XML-описание блоков, управления и возможностей.
-- `.github/workflows/pages.yml` — автоматическая публикация на GitHub Pages.
+- `.github/workflows/pages.yml` — прежний workflow; при источнике Pages «Deploy from a branch» он не управляет публикацией.
 
 ## Реализовано в v0.2
 
@@ -43,14 +45,3 @@ https://lopikoko74-creator.github.io/minecraft-1122-browser/
 ## Ограничения
 
 Пока нет полноценного инвентаря, крафта, мобов, пещер, жидкостей, чанков и полного набора механик Minecraft 1.12.2. Генерация ограничена демонстрационной областью 31×31 блок. Сохранение локальное для конкретного браузера и устройства. Это ранний прототип, а не полная копия Minecraft.
-
-## Однократное включение GitHub Pages
-
-Автоматический запуск Actions пока не может сам включить Pages: GitHub отклонил запрос на создание Pages-сайта из-за ограничений прав интеграции. Владелец репозитория должен один раз включить публикацию:
-
-1. Откройте **Settings → Pages** в репозитории.
-2. В разделе **Build and deployment** выберите **Source: GitHub Actions**.
-3. Вернитесь во вкладку **Actions**, откройте последний запуск **Deploy browser game to GitHub Pages** и нажмите **Re-run all jobs**.
-
-После успешного запуска сайт будет доступен по адресу:
-https://lopikoko74-creator.github.io/minecraft-1122-browser/
