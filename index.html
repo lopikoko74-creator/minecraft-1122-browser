@@ -12,15 +12,15 @@
 #top{position:absolute;top:10px;left:10px;background:#0007;padding:8px 11px;border-radius:6px;font-size:13px}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;font-weight:bold}
 #hotbar{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
-.slot{width:48px;height:48px;background:#333b;border:2px solid #aaa;display:grid;place-items:center;font-size:11px;text-align:center;border-radius:3px}
+.slot{width:48px;height:48px;background:#333b;border:2px solid #aaa;display:grid;place-items:center;font-size:11px;text-align:center;border-radius:3px;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .slot.sel{border:3px solid white;background:#777d}
 #hint{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);background:#0008;padding:6px 10px;border-radius:5px;font-size:12px;white-space:nowrap}
-#mobile{position:absolute;bottom:85px;right:15px;display:none;gap:8px;flex-direction:column;align-items:flex-end;pointer-events:auto}
-#mobile button,#menu button{background:#333c;color:#fff;border:1px solid #ddd;border-radius:7px;padding:13px;font-size:16px;min-width:48px;min-height:48px}
+#mobile{position:absolute;bottom:85px;right:15px;display:none;gap:8px;flex-direction:column;align-items:flex-end;pointer-events:auto;touch-action:none;z-index:10}
+#mobile button,#menu button{touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;background:#333c;color:#fff;border:1px solid #ddd;border-radius:7px;padding:13px;font-size:16px;min-width:48px;min-height:48px}
 #mobile .actionrow{display:flex;gap:8px}
 #looktip{position:absolute;right:12px;bottom:218px;background:#0006;padding:6px 8px;border-radius:5px;font-size:11px;display:none}
 #savebadge{position:absolute;top:10px;right:10px;background:#0007;padding:7px 9px;border-radius:6px;font-size:11px}
-#stick{position:absolute;bottom:30px;left:22px;width:120px;height:120px;border-radius:50%;background:#0003;border:2px solid #fff8;display:none;pointer-events:auto}
+#stick{position:absolute;bottom:30px;left:22px;width:120px;height:120px;border-radius:50%;background:#0003;border:2px solid #fff8;display:none;pointer-events:auto;touch-action:none;z-index:10;user-select:none;-webkit-user-select:none}
 #nub{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#fff8}
 #menu{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:5}
 #panel{background:#222e;color:white;padding:22px;border:3px solid #aaa;max-width:390px;width:90%;text-align:center}
@@ -32,7 +32,7 @@
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
- <div id="top">Minecraft 1.12.2 · mobile build 0.2<br><span id="coords">X: 0 Y: 0 Z: 0</span> · <span id="clock">День</span></div>
+ <div id="top">Minecraft 1.12.2 · mobile build 0.3<br><span id="coords">X: 0 Y: 0 Z: 0</span> · <span id="clock">День</span></div>
  <div id="savebadge">Мир сохраняется автоматически</div>
  <div id="cross">+</div><div id="hint">WASD — ходьба · мышь — обзор · ЛКМ/ПКМ — блоки</div>
  <div id="looktip">Свайп справа — обзор</div>
@@ -126,7 +126,7 @@ function makeHotbar(){
  ['grass','dirt','stone','wood','leaves','sand'].forEach((b,i)=>{
   const d=document.createElement('div');d.className='slot'+(b===selected?' sel':'');
   d.textContent=['Трава','Земля','Камень','Дерево','Листва','Песок'][i];
-  d.onclick=()=>{selected=b;makeHotbar()};bar.append(d)
+  d.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();selected=b;makeHotbar()},{passive:false});d.addEventListener('click',e=>{if(e.detail===0){selected=b;makeHotbar()}});bar.append(d)
  })
 }
 makeHotbar();
@@ -146,10 +146,14 @@ function endLook(e){if(lookPointer===e.pointerId)lookPointer=null}
 canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('mousedown',e=>{if(!started)return;if(e.button===0)breakBlock();if(e.button===2)placeBlock()});
-document.querySelector('#break').onclick=breakBlock;
-document.querySelector('#place').onclick=placeBlock;
+function bindTap(el,action){
+ el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();action()},{passive:false});
+ el.addEventListener('click',e=>{if(e.detail===0){e.preventDefault();action()}});
+}
+bindTap(document.querySelector('#break'),breakBlock);
+bindTap(document.querySelector('#place'),placeBlock);
 document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(player.onGround)player.vel.y=7});
-let joy={x:0,y:0};
+let joy={x:0,y:0},joyPointer=null;
 const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');
 function moveJoy(e){
  const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
@@ -157,9 +161,10 @@ function moveJoy(e){
  joy.x=dx*scale/48;joy.y=dy*scale/48;nub.style.transform=`translate(${joy.x*38}px,${joy.y*38}px)`;
 }
 function resetJoy(){joy={x:0,y:0};nub.style.transform=''}
-stick.addEventListener('pointerdown',e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);moveJoy(e)});
-stick.addEventListener('pointermove',e=>{if(e.buttons||e.pressure)moveJoy(e)});
-stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+stick.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();joyPointer=e.pointerId;try{stick.setPointerCapture(e.pointerId)}catch(_){}moveJoy(e)},{passive:false});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveJoy(e)});
+function endJoy(e){if(e.pointerId===joyPointer){joyPointer=null;resetJoy()}}
+stick.addEventListener('pointerup',endJoy);stick.addEventListener('pointercancel',endJoy);stick.addEventListener('lostpointercapture',resetJoy);
 let prev=performance.now(),lastSave=0;
 function animate(now){
  requestAnimationFrame(animate);
@@ -183,9 +188,9 @@ function animate(now){
  renderer.render(scene,camera)
 }
 requestAnimationFrame(animate);
-document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#menu').style.display='none';updateCamera();if(!('ontouchstart'in window))canvas.requestPointerLock();saveWorld()};
-document.querySelector('#fullscreen').onclick=()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
-document.querySelector('#reset').onclick=()=>{
+bindTap(document.querySelector('#start'),()=>{started=true;document.querySelector('#menu').style.display='none';updateCamera();if(!('ontouchstart'in window))canvas.requestPointerLock();saveWorld()});
+bindTap(document.querySelector('#fullscreen'),()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})});
+bindTap(document.querySelector('#reset'),()=>{
  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
  edits.added={};edits.removed=[];
  for(const m of meshes.values())scene.remove(m);
@@ -193,7 +198,7 @@ document.querySelector('#reset').onclick=()=>{
  player.pos.set(0,heightAt(0,0)+2,6);player.vel.set(0,0,0);
  generate(false);loadingWorld=false;saveWorld();
  started=true;document.querySelector('#menu').style.display='none';
-};
+});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body>
