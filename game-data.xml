@@ -27,6 +27,7 @@
     <physics gravity="22" playerCollision="voxel-aabb" fallingBlocks="sand" voidRespawnY="-76"/>
   </world>
   <inventory slots="9" persistent="true" storage="localStorage"/>
+  <crafting recipes="planks,sticks,stone-pickaxe,stone-axe,stone-shovel"/>
   <tools>
     <tool id="wood_pickaxe" material="wood" kind="pickaxe" durability="59"/>
     <tool id="stone_pickaxe" material="stone" kind="pickaxe" durability="131"/>
