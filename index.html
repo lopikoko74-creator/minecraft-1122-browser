@@ -170,6 +170,8 @@ function generateDeepColumn(x,z){
   const cave=hash(x*7+y*13,z*11-y*5)>.965;
   if(!cave)addBlock(x,y,z,hash(x+y*3,z-y*5)>.84?'gravel':'stone',false);
  }
+ for(const k of edits.removed){const p=k.split(',').map(Number);if(p[0]===x&&p[2]===z)removeBlock(p[0],p[1],p[2],false)}
+ for(const entry of Object.entries(edits.added)){const p=entry[0].split(',').map(Number);if(p[0]===x&&p[2]===z)addBlock(p[0],p[1],p[2],entry[1],false)}
 }
 function ensureDeepArea(cx,cz){for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)generateDeepColumn(cx+dx,cz+dz)}
 function applySavedEdits(){
@@ -183,6 +185,7 @@ function applySavedEdits(){
 function updateWorldStreaming(){
  const pcx=Math.floor(player.pos.x/CHUNK_SIZE),pcz=Math.floor(player.pos.z/CHUNK_SIZE);
  for(let dx=-LOAD_RADIUS;dx<=LOAD_RADIUS;dx++)for(let dz=-LOAD_RADIUS;dz<=LOAD_RADIUS;dz++)generateChunk(pcx+dx,pcz+dz);
+ if(player.pos.y<heightAt(Math.floor(player.pos.x),Math.floor(player.pos.z))-7)ensureDeepArea(Math.floor(player.pos.x),Math.floor(player.pos.z));
  for(const ck of [...loadedChunks]){
   const p=ck.split(',').map(Number),cx=p[0],cz=p[1];
   if(Math.abs(cx-pcx)>UNLOAD_RADIUS||Math.abs(cz-pcz)>UNLOAD_RADIUS){
