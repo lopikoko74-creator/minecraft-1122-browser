@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.2">
+<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.3">
   <world generation="procedural" size="31x31" minY="-2" maxY="12">
     <biomes>
       <biome id="plains" name="Равнина" surface="grass" subsurface="dirt"/>
@@ -27,6 +27,8 @@
     <feature id="dayNightCycle" enabled="true"/>
     <feature id="persistentWorldSave" enabled="true" storage="localStorage"/>
     <feature id="touchCameraLook" enabled="true"/>
+    <feature id="pointerEventTouchControls" enabled="true"/>
+    <feature id="touchActionIsolation" enabled="true"/>
     <feature id="fullscreenMode" enabled="true"/>
     <feature id="mobs" enabled="false"/>
     <feature id="crafting" enabled="false"/>
