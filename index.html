@@ -55,13 +55,22 @@ const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);
 const hemi=new THREE.HemisphereLight(0xffffff,0x657044,1.6);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.15);sun.position.set(12,20,8);scene.add(sun);
 const geo=new THREE.BoxGeometry(1,1,1);
+function pixelTexture(base,colors,seed){
+ const c=document.createElement('canvas');c.width=16;c.height=16;const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);let n=seed>>>0;const rnd=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296};
+ for(let i=0;i<78;i++){ctx.fillStyle=colors[Math.floor(rnd()*colors.length)];ctx.globalAlpha=.35+rnd()*.55;ctx.fillRect(Math.floor(rnd()*16),Math.floor(rnd()*16),1+Math.floor(rnd()*3),1+Math.floor(rnd()*2))}ctx.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.colorSpace=THREE.SRGBColorSpace;return t;
+}
 const mats={
- grass:new THREE.MeshLambertMaterial({color:0x65a843}),dirt:new THREE.MeshLambertMaterial({color:0x80502d}),
- stone:new THREE.MeshLambertMaterial({color:0x888888}),wood:new THREE.MeshLambertMaterial({color:0x80552f}),
- leaves:new THREE.MeshLambertMaterial({color:0x347d32}),sand:new THREE.MeshLambertMaterial({color:0xd9c27a}),
- bedrock:new THREE.MeshLambertMaterial({color:0x333333})
+ grass:new THREE.MeshLambertMaterial({map:pixelTexture('#579b37',['#70b84a','#3e7d2c','#8bc65a'],1)}),
+ dirt:new THREE.MeshLambertMaterial({map:pixelTexture('#80502d',['#694021','#9b673b','#754626'],2)}),
+ stone:new THREE.MeshLambertMaterial({map:pixelTexture('#858585',['#666666','#a2a2a2','#777777'],3)}),
+ wood:new THREE.MeshLambertMaterial({map:pixelTexture('#80552f',['#59391f','#a57543','#6c4728'],4)}),
+ leaves:new THREE.MeshLambertMaterial({map:pixelTexture('#347d32',['#225d25','#4b9638','#2b6b2b'],5)}),
+ sand:new THREE.MeshLambertMaterial({map:pixelTexture('#d9c27a',['#c6ad62','#ead58e','#bfa45c'],6)}),
+ bedrock:new THREE.MeshLambertMaterial({map:pixelTexture('#333333',['#555555','#202020','#414141'],7)})
 };
-const blocks=new Map(),meshes=new Map();
+const blocks=new Map(),meshes=new Map(),loadedChunks=new Set();
+const CHUNK_SIZE=16,LOAD_RADIUS=1,UNLOAD_RADIUS=2;
 let selected='grass',loadingWorld=true;
 const SAVE_KEY='mc1122_browser_world_v02';
 const edits={added:{},removed:[]};
@@ -87,31 +96,70 @@ function removeBlock(x,y,z,save=true){
  scene.remove(m);meshes.delete(k);blocks.delete(k);
  if(save&&!loadingWorld){delete edits.added[k];if(!edits.removed.includes(k))edits.removed.push(k);saveWorld()}
 }
-function generate(applySave=true){
- for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
+function generateChunk(cx,cz){
+ const ck=cx+','+cz;if(loadedChunks.has(ck))return;loadedChunks.add(ck);
+ const minX=cx*CHUNK_SIZE,minZ=cz*CHUNK_SIZE;
+ for(let x=minX;x<minX+CHUNK_SIZE;x++)for(let z=minZ;z<minZ+CHUNK_SIZE;z++){
   const h=heightAt(x,z);
-  for(let y=-2;y<=h;y++)addBlock(x,y,z,y===-2?'bedrock':y===h?'grass':y>h-3?'dirt':'stone');
-  if(hash(x,z)>.986&&Math.abs(x)+Math.abs(z)>5){
-   for(let y=h+1;y<=h+4;y++)addBlock(x,y,z,'wood');
-   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=5;dy++)
-    if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!(dx===0&&dz===0&&dy<4))addBlock(x+dx,h+dy,z+dz,'leaves');
+  for(let y=-3;y<=h;y++){
+   const cave=y<h-2&&y>-2&&hash(x*7+y*13,z*11-y*5)>.91;
+   if(!cave)addBlock(x,y,z,y===-3?'bedrock':y===h?'grass':y>h-3?'dirt':'stone',false);
   }
- }
- if(applySave){
-  const data=loadWorld();
-  if(data){
-   edits.added={...(data.added||{})};edits.removed=[...(data.removed||[])];
-   for(const k of edits.removed){const [x,y,z]=k.split(',').map(Number);removeBlock(x,y,z)}
-   for(const [k,type] of Object.entries(edits.added)){const [x,y,z]=k.split(',').map(Number);addBlock(x,y,z,type)}
-   if(data.player&&Number.isFinite(data.player.x))player.pos.set(data.player.x,data.player.y,data.player.z);
+  if(hash(x,z)>.986){
+   for(let y=h+1;y<=h+4;y++)addBlock(x,y,z,'wood',false);
+   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=5;dy++)
+    if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!(dx===0&&dz===0&&dy<4))addBlock(x+dx,h+dy,z+dz,'leaves',false);
   }
  }
 }
+function applySavedEdits(){
+ const data=loadWorld();if(!data)return;
+ edits.added={...(data.added||{})};edits.removed=[...(data.removed||[])];
+ for(const k of edits.removed){const p=k.split(',').map(Number);removeBlock(p[0],p[1],p[2],false)}
+ for(const entry of Object.entries(edits.added)){const p=entry[0].split(',').map(Number);addBlock(p[0],p[1],p[2],entry[1],false)}
+ if(data.player&&Number.isFinite(data.player.x))player.pos.set(data.player.x,data.player.y,data.player.z);
+}
+function updateWorldStreaming(){
+ const pcx=Math.floor(player.pos.x/CHUNK_SIZE),pcz=Math.floor(player.pos.z/CHUNK_SIZE);
+ for(let dx=-LOAD_RADIUS;dx<=LOAD_RADIUS;dx++)for(let dz=-LOAD_RADIUS;dz<=LOAD_RADIUS;dz++)generateChunk(pcx+dx,pcz+dz);
+ for(const ck of [...loadedChunks]){
+  const p=ck.split(',').map(Number),cx=p[0],cz=p[1];
+  if(Math.abs(cx-pcx)>UNLOAD_RADIUS||Math.abs(cz-pcz)>UNLOAD_RADIUS){
+   const minX=cx*CHUNK_SIZE,minZ=cz*CHUNK_SIZE;
+   for(let x=minX-2;x<minX+CHUNK_SIZE+2;x++)for(let z=minZ-2;z<minZ+CHUNK_SIZE+2;z++)for(let y=-3;y<32;y++){
+    const k=x+','+y+','+z,m=meshes.get(k);if(m){scene.remove(m);meshes.delete(k);blocks.delete(k)}
+   }
+   loadedChunks.delete(ck);
+  }
+ }
+}
+function generate(applySave=true){updateWorldStreaming();if(applySave)applySavedEdits()}
 const player={pos:new THREE.Vector3(0,heightAt(0,0)+2,6),vel:new THREE.Vector3(),yaw:0,pitch:0,onGround:false};
 generate();loadingWorld=false;
 const ray=new THREE.Raycaster();ray.far=6;
 let keys={},locked=false,day=0,started=false;
 function updateCamera(){camera.position.copy(player.pos);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch}
+const PLAYER_RADIUS=.29,PLAYER_FEET=1.65,PLAYER_HEAD=.12;
+function collidesAt(px,py,pz){
+ const minX=Math.floor(px-PLAYER_RADIUS),maxX=Math.floor(px+PLAYER_RADIUS),minZ=Math.floor(pz-PLAYER_RADIUS),maxZ=Math.floor(pz+PLAYER_RADIUS);
+ const minY=Math.floor(py-PLAYER_FEET+.001),maxY=Math.floor(py+PLAYER_HEAD);
+ for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++)for(let y=minY;y<=maxY;y++)if(blocks.has(x+','+y+','+z))return true;
+ return false;
+}
+function movePlayerAxis(axis,amount){
+ if(!amount)return;
+ const candidate=player.pos[axis]+amount,px=axis==='x'?candidate:player.pos.x,py=axis==='y'?candidate:player.pos.y,pz=axis==='z'?candidate:player.pos.z;
+ if(!collidesAt(px,py,pz)){player.pos[axis]=candidate;return}
+ if(axis==='y'&&amount<0){
+  const feet=player.pos.y-PLAYER_FEET;let top=-Infinity;
+  for(let x=Math.floor(player.pos.x-PLAYER_RADIUS);x<=Math.floor(player.pos.x+PLAYER_RADIUS);x++)
+   for(let z=Math.floor(player.pos.z-PLAYER_RADIUS);z<=Math.floor(player.pos.z+PLAYER_RADIUS);z++)
+    for(let y=Math.floor(feet)-1;y<=Math.ceil(feet);y++)if(blocks.has(x+','+y+','+z)&&y+1<=feet+.08)top=Math.max(top,y+1);
+  if(top>-Infinity){player.pos.y=top+PLAYER_FEET;player.onGround=true}
+ }
+ if(axis==='y')player.vel.y=0;
+ else if(player.onGround&&!collidesAt(px,player.pos.y+1,pz))player.pos.y+=1;
+}
 function targetBlock(){ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects([...meshes.values()],false);return hits[0]||null}
 function breakBlock(){const h=targetBlock();if(!h)return;const p=h.object.position;if(p.y<=-2)return;removeBlock(Math.round(p.x),Math.round(p.y),Math.round(p.z))}
 function placeBlock(){
@@ -165,7 +213,12 @@ stick.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
 stick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveJoy(e)});
 function endJoy(e){if(e.pointerId===joyPointer){joyPointer=null;resetJoy()}}
 stick.addEventListener('pointerup',endJoy);stick.addEventListener('pointercancel',endJoy);stick.addEventListener('lostpointercapture',resetJoy);
-let prev=performance.now(),lastSave=0;
+let prev=performance.now(),lastSave=0,lastSandTick=0;
+function updateFallingSand(){
+ const list=[];for(const entry of blocks.entries())if(entry[1]==='sand')list.push(entry[0]);
+ list.sort((a,b)=>Number(b.split(',')[1])-Number(a.split(',')[1]));
+ for(const k of list){if(!blocks.has(k))continue;const p=k.split(',').map(Number);if(p[1]>-3&&!blocks.has(p[0]+','+(p[1]-1)+','+p[2])){removeBlock(p[0],p[1],p[2]);addBlock(p[0],p[1]-1,p[2],'sand')}}
+}
 function animate(now){
  requestAnimationFrame(animate);
  const dt=Math.min(.04,(now-prev)/1000);prev=now;
@@ -174,11 +227,11 @@ function animate(now){
   const forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
   const right=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
   const dir=new THREE.Vector3(right,0,-forward).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
-  player.pos.x+=dir.x*5.2*dt;player.pos.z+=dir.z*5.2*dt;
-  player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;
-  const ground=heightAt(Math.round(player.pos.x),Math.round(player.pos.z))+1.9;
-  if(player.pos.y<ground){player.pos.y=ground;player.vel.y=0;player.onGround=true}else player.onGround=false;
-  if(keys.Space&&player.onGround){player.vel.y=7;player.onGround=false}
+  player.onGround=false;movePlayerAxis('x',dir.x*5.2*dt);movePlayerAxis('z',dir.z*5.2*dt);
+  player.vel.y-=22*dt;movePlayerAxis('y',player.vel.y*dt);
+  if(keys.Space&&player.onGround){player.vel.y=8;player.onGround=false}
+  if(player.pos.y < -24){player.pos.set(0,heightAt(0,0)+2,6);player.vel.set(0,0,0);document.querySelector('#savebadge').textContent='Вы упали в бездну — возрождение'}
+  updateWorldStreaming();if(now-lastSandTick>180){updateFallingSand();lastSandTick=now}
   updateCamera();day+=dt*.025;
   const light=.55+.45*Math.sin(day);sun.intensity=.25+light;hemi.intensity=.55+light;
   const sky=new THREE.Color().setHSL(.57,.55,.18+light*.36);scene.background=sky;scene.fog.color.copy(sky);
@@ -192,7 +245,7 @@ bindTap(document.querySelector('#start'),()=>{started=true;document.querySelecto
 bindTap(document.querySelector('#fullscreen'),()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})});
 bindTap(document.querySelector('#reset'),()=>{
  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
- edits.added={};edits.removed=[];
+ edits.added={};edits.removed=[];loadedChunks.clear();
  for(const m of meshes.values())scene.remove(m);
  meshes.clear();blocks.clear();loadingWorld=true;
  player.pos.set(0,heightAt(0,0)+2,6);player.vel.set(0,0,0);
