@@ -1,34 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.4">
-  <world generation="procedural" topology="streamed-chunks" chunkSize="16" loadRadius="1" unloadRadius="2" verticalMin="-3">
+<game name="Minecraft Browser Edition" targetVersion="1.12.2" prototypeVersion="0.5">
+  <world generation="procedural" topology="streamed-chunks" chunkSize="16" loadRadius="1" unloadRadius="2" minY="-64">
     <biomes>
-      <biome id="plains" name="Равнина" surface="grass" subsurface="dirt"/>
+      <biome id="plains" name="Равнина" surface="grass"/>
       <biome id="forest" name="Лес" surface="grass" trees="oak"/>
+      <biome id="desert" name="Пустыня" surface="sand" subsurface="sandstone"/>
+      <biome id="snow" name="Снежный биом" surface="snow"/>
+      <biome id="swamp" name="Болото" surface="clay"/>
     </biomes>
     <blocks>
-      <block id="grass" name="Трава" solid="true" texture="procedural-16x16"/>
-      <block id="dirt" name="Земля" solid="true" texture="procedural-16x16"/>
-      <block id="stone" name="Камень" solid="true" texture="procedural-16x16"/>
-      <block id="wood" name="Дубовые брёвна" solid="true" texture="procedural-16x16"/>
-      <block id="leaves" name="Листва" solid="true" texture="procedural-16x16"/>
-      <block id="sand" name="Песок" solid="true" falling="true" texture="procedural-16x16"/>
-      <block id="bedrock" name="Бедрок" solid="true" unbreakable="true"/>
+      <block id="grass" name="Трава" solid="true" texture="32x32-six-face"/>
+      <block id="dirt" name="Земля" solid="true"/>
+      <block id="stone" name="Камень" solid="true"/>
+      <block id="cobblestone" name="Булыжник" solid="true"/>
+      <block id="gravel" name="Гравий" solid="true"/>
+      <block id="wood" name="Брёвна" solid="true" endGrain="true"/>
+      <block id="planks" name="Доски" solid="true"/>
+      <block id="leaves" name="Листва" solid="true"/>
+      <block id="sand" name="Песок" solid="true" falling="true"/>
+      <block id="sandstone" name="Песчаник" solid="true"/>
+      <block id="snow" name="Снег" solid="true"/>
+      <block id="ice" name="Лёд" solid="true"/>
+      <block id="clay" name="Глина" solid="true"/>
+      <block id="bedrock" name="Бедрок" solid="true" unbreakable="true" y="-64"/>
     </blocks>
-    <physics gravity="22" playerCollision="voxel-aabb" fallingBlocks="sand" voidRespawnY="-24"/>
+    <physics gravity="22" playerCollision="voxel-aabb" fallingBlocks="sand" voidRespawnY="-76"/>
   </world>
+  <inventory slots="9" persistent="true" storage="localStorage"/>
+  <tools>
+    <tool id="wood_pickaxe" material="wood" kind="pickaxe" durability="59"/>
+    <tool id="stone_pickaxe" material="stone" kind="pickaxe" durability="131"/>
+    <tool id="iron_pickaxe" material="iron" kind="pickaxe" durability="250"/>
+    <tool id="wood_axe" material="wood" kind="axe" durability="59"/>
+    <tool id="stone_axe" material="stone" kind="axe" durability="131"/>
+    <tool id="wood_shovel" material="wood" kind="shovel" durability="59"/>
+    <tool id="stone_shovel" material="stone" kind="shovel" durability="131"/>
+  </tools>
   <controls>
-    <desktop move="WASD" look="mouse" jump="SPACE" break="leftMouse" place="rightMouse"/>
-    <mobile movement="virtualJoystick" look="rightSideSwipe" jump="button" break="button" place="button"/>
+    <desktop move="WASD" look="mouse" jump="SPACE" inventory="E" break="leftMouse" place="rightMouse" hotbar="1-9"/>
+    <mobile movement="virtualJoystick" look="rightSideSwipe" jump="button" inventory="button" break="button" place="button"/>
   </controls>
   <features>
-    <feature id="pixelTextures" enabled="true" resolution="16x16" generation="procedural-canvas"/>
+    <feature id="pixelTextures" enabled="true" resolution="32x32" faceMaterials="true"/>
+    <feature id="biomes" enabled="true" count="5"/>
+    <feature id="deepMining" enabled="true" minY="-64"/>
+    <feature id="inventory" enabled="true" slots="9"/>
+    <feature id="tools" enabled="true" durability="true"/>
     <feature id="voxelCollision" enabled="true"/>
-    <feature id="gravity" enabled="true"/>
     <feature id="fallingSand" enabled="true"/>
     <feature id="streamedWorldChunks" enabled="true" chunkSize="16"/>
-    <feature id="persistentWorldSave" enabled="true" storage="localStorage"/>
+    <feature id="persistentWorldSave" enabled="true"/>
     <feature id="dayNightCycle" enabled="true"/>
-    <feature id="mobs" enabled="false"/>
-    <feature id="crafting" enabled="false"/>
   </features>
 </game>
