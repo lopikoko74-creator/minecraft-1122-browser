@@ -95,7 +95,7 @@ const mats={
  clay:new THREE.MeshLambertMaterial({map:tex('#9b7770',['#805e5b','#b28e83','#8d6963'],19)}),
  bedrock:new THREE.MeshLambertMaterial({map:tex('#333333',['#555555','#202020','#414141'],7)})
 };
-const blocks=new Map(),meshes=new Map(),loadedChunks=new Set();
+const blocks=new Map(),meshes=new Map(),loadedChunks=new Set(),deepColumns=new Set();
 const CHUNK_SIZE=16,LOAD_RADIUS=1,UNLOAD_RADIUS=2,MIN_Y=-64;
 const ITEM_DEFS=[
  ['grass','Трава','▩',64],['dirt','Земля','🟫',64],['stone','Камень','⬜',64],['cobblestone','Булыжник','◼',64],['gravel','Гравий','▪',64],
@@ -143,12 +143,13 @@ function generateChunk(cx,cz){
  const minX=cx*CHUNK_SIZE,minZ=cz*CHUNK_SIZE;
  for(let x=minX;x<minX+CHUNK_SIZE;x++)for(let z=minZ;z<minZ+CHUNK_SIZE;z++){
   const h=heightAt(x,z);
-  for(let y=MIN_Y;y<=h;y++){
-   const cave=y<h-3&&y>MIN_Y+2&&hash(x*7+y*13,z*11-y*5)>.965;
+  addBlock(x,MIN_Y,z,'bedrock',false);
+  for(let y=Math.max(MIN_Y+1,h-8);y<=h;y++){
+   const cave=y<h-3&&hash(x*7+y*13,z*11-y*5)>.965;
    const biome=biomeAt(x,z);
    const surface=biome==='desert'?'sand':biome==='snow'?'snow':biome==='swamp'?'clay':'grass';
    const subsurface=biome==='desert'?'sandstone':biome==='snow'?'dirt':biome==='swamp'?'clay':'dirt';
-   const type=y===MIN_Y?'bedrock':y===h?surface:y>h-4?subsurface:(hash(x+y*3,z-y*5)>.84?'gravel':'stone');
+   const type=y===h?surface:y>h-4?subsurface:(hash(x+y*3,z-y*5)>.84?'gravel':'stone');
    if(!cave)addBlock(x,y,z,type,false);
   }
   const biome=biomeAt(x,z);
@@ -162,6 +163,15 @@ function generateChunk(cx,cz){
  for(const k of edits.removed){const p=k.split(',').map(Number);if(Math.floor(p[0]/CHUNK_SIZE)===cx&&Math.floor(p[2]/CHUNK_SIZE)===cz)removeBlock(p[0],p[1],p[2],false)}
  for(const entry of Object.entries(edits.added)){const p=entry[0].split(',').map(Number);if(Math.floor(p[0]/CHUNK_SIZE)===cx&&Math.floor(p[2]/CHUNK_SIZE)===cz)addBlock(p[0],p[1],p[2],entry[1],false)}
 }
+function generateDeepColumn(x,z){
+ const ck=x+','+z;if(deepColumns.has(ck))return;deepColumns.add(ck);
+ const h=heightAt(x,z);
+ for(let y=MIN_Y+1;y<h-8;y++){
+  const cave=hash(x*7+y*13,z*11-y*5)>.965;
+  if(!cave)addBlock(x,y,z,hash(x+y*3,z-y*5)>.84?'gravel':'stone',false);
+ }
+}
+function ensureDeepArea(cx,cz){for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)generateDeepColumn(cx+dx,cz+dz)}
 function applySavedEdits(){
  const data=loadWorld();if(!data)return;
  edits.added={...(data.added||{})};edits.removed=[...(data.removed||[])];
@@ -180,6 +190,7 @@ function updateWorldStreaming(){
    for(let x=minX;x<minX+CHUNK_SIZE;x++)for(let z=minZ;z<minZ+CHUNK_SIZE;z++)for(let y=MIN_Y;y<40;y++){
     const k=x+','+y+','+z,m=meshes.get(k);if(m){scene.remove(m);meshes.delete(k);blocks.delete(k)}
    }
+   for(let x=minX;x<minX+CHUNK_SIZE;x++)for(let z=minZ;z<minZ+CHUNK_SIZE;z++)deepColumns.delete(x+','+z);
    loadedChunks.delete(ck);
   }
  }
@@ -214,6 +225,7 @@ function movePlayerAxis(axis,amount){
 function targetBlock(){ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects([...meshes.values()],false);return hits[0]||null}
 function breakBlock(){const h=targetBlock();if(!h)return;const p=h.object.position;if(p.y<=MIN_Y)return;
  const type=blocks.get(key(Math.round(p.x),Math.round(p.y),Math.round(p.z)));
+ if(p.y<heightAt(Math.round(p.x),Math.round(p.z))-7)ensureDeepArea(Math.round(p.x),Math.round(p.z));
  const tool=selected,toolType=tool.split('_').pop(),isTool=tool.includes('_pickaxe')||tool.includes('_axe')||tool.includes('_shovel');
  const required=['stone','cobblestone','gravel'].includes(type)?'pickaxe':['wood','planks','leaves'].includes(type)?'axe':['dirt','sand','sandstone','clay','snow'].includes(type)?'shovel':null;
  if(required&&isTool&&!tool.includes(required))return;
