@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#4c7f35">
+<title>Minecraft 1.12.2 — Browser Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87bde8;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:1px 2px 2px #222}
+#top{position:absolute;top:10px;left:10px;background:#0007;padding:8px 11px;border-radius:6px;font-size:13px}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;font-weight:bold}
+#hotbar{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+.slot{width:48px;height:48px;background:#333b;border:2px solid #aaa;display:grid;place-items:center;font-size:11px;text-align:center;border-radius:3px}
+.slot.sel{border:3px solid white;background:#777d}
+#hint{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);background:#0008;padding:6px 10px;border-radius:5px;font-size:12px;white-space:nowrap}
+#mobile{position:absolute;bottom:85px;right:15px;display:none;gap:8px;flex-direction:column;align-items:flex-end;pointer-events:auto}
+#mobile button,#menu button{background:#333c;color:#fff;border:1px solid #ddd;border-radius:7px;padding:13px;font-size:16px;min-width:48px;min-height:48px}
+#mobile .actionrow{display:flex;gap:8px}
+#looktip{position:absolute;right:12px;bottom:218px;background:#0006;padding:6px 8px;border-radius:5px;font-size:11px;display:none}
+#savebadge{position:absolute;top:10px;right:10px;background:#0007;padding:7px 9px;border-radius:6px;font-size:11px}
+#stick{position:absolute;bottom:30px;left:22px;width:120px;height:120px;border-radius:50%;background:#0003;border:2px solid #fff8;display:none;pointer-events:auto}
+#nub{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#fff8}
+#menu{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:5}
+#panel{background:#222e;color:white;padding:22px;border:3px solid #aaa;max-width:390px;width:90%;text-align:center}
+#panel h1{font-size:22px;margin:0 0 8px}#panel p{font-size:13px;line-height:1.45}
+#panel button{margin:5px}#status{font-size:12px;color:#ddd}
+@media(pointer:coarse){#mobile,#stick{display:flex}#looktip{display:block}#hint{display:none}#hotbar{bottom:12px}.slot{width:39px;height:43px;font-size:10px}#mobile{bottom:86px;right:12px}#mobile button{padding:10px;min-width:46px;min-height:46px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top">Minecraft 1.12.2 · mobile build 0.2<br><span id="coords">X: 0 Y: 0 Z: 0</span> · <span id="clock">День</span></div>
+ <div id="savebadge">Мир сохраняется автоматически</div>
+ <div id="cross">+</div><div id="hint">WASD — ходьба · мышь — обзор · ЛКМ/ПКМ — блоки</div>
+ <div id="looktip">Свайп справа — обзор</div>
+ <div id="hotbar"></div>
+ <div id="stick"><div id="nub"></div></div>
+ <div id="mobile"><button id="jump">ПРЫЖОК ↑</button><div class="actionrow"><button id="break">⛏</button><button id="place">▧</button></div></div>
+</div>
+<div id="menu"><div id="panel"><h1>Minecraft 1.12.2</h1><p>Браузерный voxel-прототип. Мир генерируется локально. Это самостоятельная демоверсия, а не оригинальный клиент Mojang.</p><button id="start">Начать игру</button><button id="reset">Новый мир</button><button id="fullscreen">На весь экран</button><p id="status">Телефон: джойстик слева, свайп справа — обзор, кнопки справа — прыжок и блоки. Изменения мира сохраняются в браузере.</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.querySelector('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87bde8);
+scene.fog=new THREE.Fog(0x87bde8,18,58);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);
+const hemi=new THREE.HemisphereLight(0xffffff,0x657044,1.6);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,1.15);sun.position.set(12,20,8);scene.add(sun);
+const geo=new THREE.BoxGeometry(1,1,1);
+const mats={
+ grass:new THREE.MeshLambertMaterial({color:0x65a843}),dirt:new THREE.MeshLambertMaterial({color:0x80502d}),
+ stone:new THREE.MeshLambertMaterial({color:0x888888}),wood:new THREE.MeshLambertMaterial({color:0x80552f}),
+ leaves:new THREE.MeshLambertMaterial({color:0x347d32}),sand:new THREE.MeshLambertMaterial({color:0xd9c27a}),
+ bedrock:new THREE.MeshLambertMaterial({color:0x333333})
+};
+const blocks=new Map(),meshes=new Map();
+let selected='grass',loadingWorld=true;
+const SAVE_KEY='mc1122_browser_world_v02';
+const edits={added:{},removed:[]};
+const key=(x,y,z)=>`${x},${y},${z}`;
+function saveWorld(){
+ try{
+  localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,added:edits.added,removed:edits.removed,player:{x:player.pos.x,y:player.pos.y,z:player.pos.z}}));
+  document.querySelector('#savebadge').textContent='Мир сохранён';
+ }catch(e){document.querySelector('#savebadge').textContent='Сохранение недоступно';}
+}
+function loadWorld(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');return d?.version===2?d:null}catch(e){return null}}
+function hash(x,z){const n=Math.sin(x*127.1+z*311.7)*43758.5453;return n-Math.floor(n)}
+function heightAt(x,z){return Math.floor(2+Math.sin(x*.22)*1.3+Math.cos(z*.19)*1.1+Math.sin((x+z)*.12)*1.1)}
+function addBlock(x,y,z,type,save=true){
+ const k=key(x,y,z);if(blocks.has(k))return;
+ blocks.set(k,type);
+ const m=new THREE.Mesh(geo,mats[type]||mats.stone);m.position.set(x,y,z);m.userData={x,y,z};
+ scene.add(m);meshes.set(k,m);
+ if(save&&!loadingWorld){edits.added[k]=type;edits.removed=edits.removed.filter(v=>v!==k);saveWorld()}
+}
+function removeBlock(x,y,z,save=true){
+ const k=key(x,y,z),m=meshes.get(k);if(!m)return;
+ scene.remove(m);meshes.delete(k);blocks.delete(k);
+ if(save&&!loadingWorld){delete edits.added[k];if(!edits.removed.includes(k))edits.removed.push(k);saveWorld()}
+}
+function generate(applySave=true){
+ for(let x=-15;x<=15;x++)for(let z=-15;z<=15;z++){
+  const h=heightAt(x,z);
+  for(let y=-2;y<=h;y++)addBlock(x,y,z,y===-2?'bedrock':y===h?'grass':y>h-3?'dirt':'stone');
+  if(hash(x,z)>.986&&Math.abs(x)+Math.abs(z)>5){
+   for(let y=h+1;y<=h+4;y++)addBlock(x,y,z,'wood');
+   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=5;dy++)
+    if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!(dx===0&&dz===0&&dy<4))addBlock(x+dx,h+dy,z+dz,'leaves');
+  }
+ }
+ if(applySave){
+  const data=loadWorld();
+  if(data){
+   edits.added={...(data.added||{})};edits.removed=[...(data.removed||[])];
+   for(const k of edits.removed){const [x,y,z]=k.split(',').map(Number);removeBlock(x,y,z)}
+   for(const [k,type] of Object.entries(edits.added)){const [x,y,z]=k.split(',').map(Number);addBlock(x,y,z,type)}
+   if(data.player&&Number.isFinite(data.player.x))player.pos.set(data.player.x,data.player.y,data.player.z);
+  }
+ }
+}
+const player={pos:new THREE.Vector3(0,heightAt(0,0)+2,6),vel:new THREE.Vector3(),yaw:0,pitch:0,onGround:false};
+generate();loadingWorld=false;
+const ray=new THREE.Raycaster();ray.far=6;
+let keys={},locked=false,day=0,started=false;
+function updateCamera(){camera.position.copy(player.pos);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch}
+function targetBlock(){ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects([...meshes.values()],false);return hits[0]||null}
+function breakBlock(){const h=targetBlock();if(!h)return;const p=h.object.position;if(p.y<=-2)return;removeBlock(Math.round(p.x),Math.round(p.y),Math.round(p.z))}
+function placeBlock(){
+ const h=targetBlock();if(!h)return;
+ const n=h.face.normal.clone().transformDirection(h.object.matrixWorld),p=h.object.position.clone().add(n);
+ const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);
+ if(Math.abs(x-player.pos.x)<.8&&Math.abs(z-player.pos.z)<.8&&Math.abs(y-player.pos.y)<1.8)return;
+ addBlock(x,y,z,selected)
+}
+function makeHotbar(){
+ const bar=document.querySelector('#hotbar');bar.innerHTML='';
+ ['grass','dirt','stone','wood','leaves','sand'].forEach((b,i)=>{
+  const d=document.createElement('div');d.className='slot'+(b===selected?' sel':'');
+  d.textContent=['Трава','Земля','Камень','Дерево','Листва','Песок'][i];
+  d.onclick=()=>{selected=b;makeHotbar()};bar.append(d)
+ })
+}
+makeHotbar();
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(/^Digit[1-6]$/.test(e.code)){selected=['grass','dirt','stone','wood','leaves','sand'][+e.code.slice(-1)-1];makeHotbar()}});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('click',()=>{if(started&&!('ontouchstart'in window))canvas.requestPointerLock()});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===canvas);
+document.addEventListener('mousemove',e=>{if(!locked)return;player.yaw-=e.movementX*.002;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-e.movementY*.002))});
+let lookPointer=null,lastLookX=0,lastLookY=0;
+canvas.addEventListener('pointerdown',e=>{if(!started||e.pointerType!=='touch'||e.clientX<innerWidth*.42)return;lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY});
+canvas.addEventListener('pointermove',e=>{
+ if(lookPointer!==e.pointerId)return;
+ const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;lastLookX=e.clientX;lastLookY=e.clientY;
+ player.yaw-=dx*.006;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-dy*.006));
+});
+function endLook(e){if(lookPointer===e.pointerId)lookPointer=null}
+canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{if(!started)return;if(e.button===0)breakBlock();if(e.button===2)placeBlock()});
+document.querySelector('#break').onclick=breakBlock;
+document.querySelector('#place').onclick=placeBlock;
+document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(player.onGround)player.vel.y=7});
+let joy={x:0,y:0};
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');
+function moveJoy(e){
+ const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(dx,dy),scale=Math.min(1,48/Math.max(1,len));
+ joy.x=dx*scale/48;joy.y=dy*scale/48;nub.style.transform=`translate(${joy.x*38}px,${joy.y*38}px)`;
+}
+function resetJoy(){joy={x:0,y:0};nub.style.transform=''}
+stick.addEventListener('pointerdown',e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);moveJoy(e)});
+stick.addEventListener('pointermove',e=>{if(e.buttons||e.pressure)moveJoy(e)});
+stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+let prev=performance.now(),lastSave=0;
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min(.04,(now-prev)/1000);prev=now;
+ if(started){
+  if(now-lastSave>2500){saveWorld();lastSave=now}
+  const forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
+  const right=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
+  const dir=new THREE.Vector3(right,0,-forward).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
+  player.pos.x+=dir.x*5.2*dt;player.pos.z+=dir.z*5.2*dt;
+  player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;
+  const ground=heightAt(Math.round(player.pos.x),Math.round(player.pos.z))+1.9;
+  if(player.pos.y<ground){player.pos.y=ground;player.vel.y=0;player.onGround=true}else player.onGround=false;
+  if(keys.Space&&player.onGround){player.vel.y=7;player.onGround=false}
+  updateCamera();day+=dt*.025;
+  const light=.55+.45*Math.sin(day);sun.intensity=.25+light;hemi.intensity=.55+light;
+  const sky=new THREE.Color().setHSL(.57,.55,.18+light*.36);scene.background=sky;scene.fog.color.copy(sky);
+  document.querySelector('#coords').textContent=`X: ${player.pos.x.toFixed(1)} Y: ${player.pos.y.toFixed(1)} Z: ${player.pos.z.toFixed(1)}`;
+  document.querySelector('#clock').textContent=light>.55?'День':'Ночь';
+ }
+ renderer.render(scene,camera)
+}
+requestAnimationFrame(animate);
+document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#menu').style.display='none';updateCamera();if(!('ontouchstart'in window))canvas.requestPointerLock();saveWorld()};
+document.querySelector('#fullscreen').onclick=()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
+document.querySelector('#reset').onclick=()=>{
+ try{localStorage.removeItem(SAVE_KEY)}catch(e){}
+ edits.added={};edits.removed=[];
+ for(const m of meshes.values())scene.remove(m);
+ meshes.clear();blocks.clear();loadingWorld=true;
+ player.pos.set(0,heightAt(0,0)+2,6);player.vel.set(0,0,0);
+ generate(false);loadingWorld=false;saveWorld();
+ started=true;document.querySelector('#menu').style.display='none';
+};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
